@@ -17,7 +17,7 @@ Build a Python DSPM tool that detects 6 PII types in CSV files (`PERSON_NAME`, `
 Any code interacting with untrusted CSV content or LLM APIs MUST enforce:
 1. **Prompt Injection Isolation**: Never interpolate raw CSV headers or cell values directly into prompt instructions. Always serialize untrusted content into escaped JSON inside explicit `<untrusted_data>` delimiters, truncated to safe lengths, with control/zero-width characters stripped.
 2. **Deterministic Veto**: An LLM response MUST NEVER downgrade or suppress a high-confidence Tier 1 deterministic finding (e.g., valid Luhn+BIN credit card, valid formatted SSN, valid email).
-3. **Zero Raw PII Leakage**: Confirmed raw PII from Tier 1 must never be transmitted to external LLM APIs. When escalating ambiguous columns, prefer metadata/shape summaries and minimal/masked samples.
+3. **Zero Raw PII Leakage & Strict API Key Scoping**: Confirmed raw PII from Tier 1 must never be transmitted to external LLM APIs. When escalating ambiguous columns, prefer metadata/shape summaries and minimal/masked samples. Environment API keys (`.env`: `GEMINI_API_KEY` / `OPENAI_API_KEY`) MUST ONLY be loaded and used inside Tier 3 (`src/sentra_dspm/ai/llm_client.py`) — never in Tier 0/1/2, and never committed to git.
 4. **Stateless & Tool-less LLM Calls**: Classification LLM calls must have zero tool access and enforce strict structured output (Pydantic Enum schema).
 5. **Fail-Safe Default**: On LLM timeout, malformed output, or schema violation, fall back cleanly to the local Tier 1/2 classification and log a warning — never silently drop detections.
 
