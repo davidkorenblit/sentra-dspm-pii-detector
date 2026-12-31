@@ -130,5 +130,4 @@ Test the hybrid funnel on a realistic, messy 150-row CSV (`tests/fixtures/messy_
   - **Batch Audit Log**: `logs/milestone3_batch.log`.
 - **Overall Status**: **MILESTONE 3 PASSED — READY FOR SUBMISSION**.
 
-### Scope & Production Readiness Note
-This project is intentionally delivered as a clean, modular DSPM classification component designed to plug directly into an automated data-security pipeline (CLI, Python library, or worker service). Full enterprise productionization (cloud connectors for S3/Snowflake, private VPC LLM hosting, distributed worker orchestration, KMS secret management, and OpenTelemetry observability) is documented in [PLAN.md](PLAN.md) as next-stage engineering work.
+*For architecture overview, quick start, and production extension options, see [README.md](README.md) and [PLAN.md](PLAN.md).*
