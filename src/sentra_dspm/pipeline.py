@@ -20,10 +20,11 @@ from sentra_dspm.ai.llm_client import BaseLLMClassifier, create_llm_classifier
 from sentra_dspm.config import ScanConfig
 from sentra_dspm.context.freetext import scan_free_text_cell
 from sentra_dspm.context.headers import HeaderSignal, analyze_header
+from sentra_dspm.context.structured_payloads import scan_structured_payload
 from sentra_dspm.detectors.credit_card import detect_credit_card
 from sentra_dspm.detectors.dob import parse_dob_candidate
 from sentra_dspm.detectors.email import detect_email
-from sentra_dspm.detectors.person_name import detect_person_name
+from sentra_dspm.detectors.person_name import NERBackend, detect_person_name
 from sentra_dspm.detectors.phone import detect_phone
 from sentra_dspm.detectors.ssn import detect_ssn
 from sentra_dspm.ingestion import ColumnStats, is_null_like, iter_csv_chunks, iter_csv_string_chunks
@@ -38,6 +39,8 @@ from sentra_dspm.models import (
     ScanReport,
     SecurityAudit,
 )
+from sentra_dspm.risk import compute_risk_summary
+from sentra_dspm.suppression import SuppressionEngine
 
 
 @dataclass
@@ -48,9 +51,11 @@ class _ColumnAccumulator:
         default_factory=lambda: defaultdict(list)
     )
     dob_candidates: list[tuple[int, str, date]] = field(default_factory=list)
+    split_dob_values: list[tuple[int, str]] = field(default_factory=list)
     free_text_findings: list[tuple[int, DetectionMatch]] = field(default_factory=list)
     locked_counts: dict[EntityType, int] = field(default_factory=lambda: defaultdict(int))
     prompt_injection_suspected: bool = False
+    is_suppressed_column: bool = False
 
 
 def _evaluate_dob_distribution(
@@ -111,9 +116,13 @@ class DSPMScanner:
         self,
         config: ScanConfig | None = None,
         llm_classifier: BaseLLMClassifier | None = None,
+        suppression: SuppressionEngine | None = None,
+        ner_backend: NERBackend | None = None,
     ) -> None:
         self.config = config or ScanConfig()
         self.llm = llm_classifier if llm_classifier is not None else create_llm_classifier(self.config)
+        self.suppression = suppression or SuppressionEngine()
+        self.ner_backend = ner_backend
 
     def scan_file(self, file_path: str | Path) -> ScanReport:
         """Scan a CSV file from disk using streaming chunks."""
@@ -148,6 +157,7 @@ class DSPMScanner:
             acc = _ColumnAccumulator(
                 stats=ColumnStats(name=header, index=idx),
                 header_signal=analyze_header(header),
+                is_suppressed_column=self.suppression.is_column_ignored(header),
             )
             # Check headers themselves for indirect prompt injection
             header_inj = detect_prompt_injection(header)
@@ -187,6 +197,33 @@ class DSPMScanner:
                             security.flagged_locations.append(f"row:{row_idx}:col:{st.name}")
 
                     sig = acc.header_signal
+                    if acc.is_suppressed_column:
+                        continue
+
+                    # Embedded JSON/XML structured payload check (e.g. log/metadata columns)
+                    if val[0] in ("{", "[", "<"):
+                        payload_matches = scan_structured_payload(val, self.config)
+                        if payload_matches:
+                            for m in payload_matches:
+                                if self.suppression.is_match_suppressed(st.name, m.entity_type, m.raw_match):
+                                    security.suppressed_findings += 1
+                                    continue
+                                acc.free_text_findings.append((row_idx, m))
+                                if m.deterministic_lock:
+                                    acc.locked_counts[m.entity_type] += 1
+                            continue
+
+                    # Split DOB component column check (e.g. birth_year, birth_month, birth_day)
+                    if sig.dob_part is not None and val.isdigit():
+                        num = int(val)
+                        if (
+                            (sig.dob_part == "year" and self.config.min_birth_year <= num <= self.config.max_birth_year)
+                            or (sig.dob_part == "month" and 1 <= num <= 12)
+                            or (sig.dob_part == "day" and 1 <= num <= 31)
+                        ):
+                            acc.split_dob_values.append((row_idx, val))
+                            continue
+
                     is_cell_free_text = (
                         sig.is_free_text_header
                         or len(val) >= 50
@@ -195,7 +232,23 @@ class DSPMScanner:
 
                     if is_cell_free_text:
                         ft_matches = scan_free_text_cell(val, self.config)
+                        if self.ner_backend is not None:
+                            for person in self.ner_backend.extract_persons(val):
+                                ft_matches.append(
+                                    DetectionMatch(
+                                        entity_type=EntityType.PERSON_NAME,
+                                        confidence=0.90,
+                                        raw_match=person,
+                                        masked_value=mask_value(person, EntityType.PERSON_NAME),
+                                        tier=DetectionTier.TIER_2_CONTEXT_NLP,
+                                        reasons=["pluggable_ner_backend"],
+                                        deterministic_lock=False,
+                                    )
+                                )
                         for m in ft_matches:
+                            if self.suppression.is_match_suppressed(st.name, m.entity_type, m.raw_match):
+                                security.suppressed_findings += 1
+                                continue
                             acc.free_text_findings.append((row_idx, m))
                             if m.deterministic_lock:
                                 acc.locked_counts[m.entity_type] += 1
@@ -206,17 +259,23 @@ class DSPMScanner:
 
                     email_m = detect_email(val)
                     if email_m is not None:
-                        acc.entity_matches[EntityType.EMAIL].append((row_idx, email_m))
-                        if email_m.deterministic_lock:
-                            acc.locked_counts[EntityType.EMAIL] += 1
+                        if self.suppression.is_match_suppressed(st.name, EntityType.EMAIL, email_m.raw_match):
+                            security.suppressed_findings += 1
+                        else:
+                            acc.entity_matches[EntityType.EMAIL].append((row_idx, email_m))
+                            if email_m.deterministic_lock:
+                                acc.locked_counts[EntityType.EMAIL] += 1
                         matched_structured = True
 
                     if not matched_structured:
                         cc_m = detect_credit_card(val)
                         if cc_m is not None:
-                            acc.entity_matches[EntityType.CREDIT_CARD].append((row_idx, cc_m))
-                            if cc_m.deterministic_lock:
-                                acc.locked_counts[EntityType.CREDIT_CARD] += 1
+                            if self.suppression.is_match_suppressed(st.name, EntityType.CREDIT_CARD, cc_m.raw_match):
+                                security.suppressed_findings += 1
+                            else:
+                                acc.entity_matches[EntityType.CREDIT_CARD].append((row_idx, cc_m))
+                                if cc_m.deterministic_lock:
+                                    acc.locked_counts[EntityType.CREDIT_CARD] += 1
                             matched_structured = True
 
                     if not matched_structured:
@@ -226,9 +285,12 @@ class DSPMScanner:
                             allow_unformatted=(sig.likely_entity == EntityType.US_SSN),
                         )
                         if ssn_m is not None:
-                            acc.entity_matches[EntityType.US_SSN].append((row_idx, ssn_m))
-                            if ssn_m.deterministic_lock:
-                                acc.locked_counts[EntityType.US_SSN] += 1
+                            if self.suppression.is_match_suppressed(st.name, EntityType.US_SSN, ssn_m.raw_match):
+                                security.suppressed_findings += 1
+                            else:
+                                acc.entity_matches[EntityType.US_SSN].append((row_idx, ssn_m))
+                                if ssn_m.deterministic_lock:
+                                    acc.locked_counts[EntityType.US_SSN] += 1
                             matched_structured = True
 
                     if not matched_structured:
@@ -238,9 +300,12 @@ class DSPMScanner:
                             allow_unformatted=(sig.likely_entity == EntityType.PHONE_NUMBER),
                         )
                         if phone_m is not None:
-                            acc.entity_matches[EntityType.PHONE_NUMBER].append((row_idx, phone_m))
-                            if phone_m.deterministic_lock:
-                                acc.locked_counts[EntityType.PHONE_NUMBER] += 1
+                            if self.suppression.is_match_suppressed(st.name, EntityType.PHONE_NUMBER, phone_m.raw_match):
+                                security.suppressed_findings += 1
+                            else:
+                                acc.entity_matches[EntityType.PHONE_NUMBER].append((row_idx, phone_m))
+                                if phone_m.deterministic_lock:
+                                    acc.locked_counts[EntityType.PHONE_NUMBER] += 1
                             matched_structured = True
 
                     if not matched_structured:
@@ -250,7 +315,10 @@ class DSPMScanner:
                             max_birth_year=self.config.max_birth_year,
                         )
                         if dob_res is not None and dob_res.is_plausible_dob:
-                            acc.dob_candidates.append((row_idx, val, dob_res.parsed_date))
+                            if self.suppression.is_match_suppressed(st.name, EntityType.DATE_OF_BIRTH, val):
+                                security.suppressed_findings += 1
+                            else:
+                                acc.dob_candidates.append((row_idx, val, dob_res.parsed_date))
                             matched_structured = True
 
                     if not matched_structured:
@@ -261,7 +329,10 @@ class DSPMScanner:
                             header_negates_name=sig.is_negative_for_person,
                         )
                         if name_m is not None:
-                            acc.entity_matches[EntityType.PERSON_NAME].append((row_idx, name_m))
+                            if self.suppression.is_match_suppressed(st.name, EntityType.PERSON_NAME, name_m.raw_match):
+                                security.suppressed_findings += 1
+                            else:
+                                acc.entity_matches[EntityType.PERSON_NAME].append((row_idx, name_m))
 
         # --- Pass 2: Tier 2 Cross-Column Context & Tier 3 Guardrailed LLM Escalation ---
         # Determine if table has person-centric PII columns (informs ambiguous DOB / Name columns)
@@ -276,6 +347,17 @@ class DSPMScanner:
                 confirmed_person_signals += 1
         is_person_table = confirmed_person_signals >= 1
 
+        # Detect split DOB column groups (e.g., birth_year + birth_month + birth_day)
+        valid_split_dob_parts: set[str] = set()
+        for acc in accumulators:
+            if (
+                acc.header_signal.dob_part is not None
+                and acc.stats.non_empty_count > 0
+                and (len(acc.split_dob_values) / acc.stats.non_empty_count) >= 0.60
+            ):
+                valid_split_dob_parts.add(acc.header_signal.dob_part)
+        has_split_dob_group = len(valid_split_dob_parts) >= 2
+
         column_summaries: list[ColumnSummary] = []
         all_cell_findings: list[CellFinding] = []
         total_llm_tokens = 0
@@ -284,6 +366,57 @@ class DSPMScanner:
         for acc in accumulators:
             st = acc.stats
             sig = acc.header_signal
+
+            if acc.is_suppressed_column:
+                column_summaries.append(
+                    ColumnSummary(
+                        column_name=st.name,
+                        column_index=st.index,
+                        non_empty_count=st.non_empty_count,
+                        reasons=["suppressed_column_rule"],
+                        prompt_injection_suspected=acc.prompt_injection_suspected,
+                    )
+                )
+                continue
+
+            # Split DOB component column (e.g., birth_year / birth_month / birth_day)
+            if (
+                has_split_dob_group
+                and sig.dob_part in valid_split_dob_parts
+                and acc.split_dob_values
+            ):
+                match_count = len(acc.split_dob_values)
+                for row_idx, _raw_part in acc.split_dob_values:
+                    if len(all_cell_findings) < self.config.max_cell_findings:
+                        all_cell_findings.append(
+                            CellFinding(
+                                row_index=row_idx,
+                                column_name=st.name,
+                                entity_type=EntityType.DATE_OF_BIRTH,
+                                confidence=0.94,
+                                masked_value="**",
+                                tier=DetectionTier.TIER_2_CONTEXT_NLP,
+                                reasons=["split_dob_column_group", sig.reason],
+                                deterministic_lock=False,
+                            )
+                        )
+                column_summaries.append(
+                    ColumnSummary(
+                        column_name=st.name,
+                        column_index=st.index,
+                        detected_entities=[EntityType.DATE_OF_BIRTH],
+                        primary_entity=EntityType.DATE_OF_BIRTH,
+                        confidence=0.94,
+                        match_count=match_count,
+                        non_empty_count=st.non_empty_count,
+                        match_ratio=round(match_count / st.non_empty_count, 4),
+                        tier=DetectionTier.TIER_2_CONTEXT_NLP,
+                        reasons=["split_dob_column_group", sig.reason],
+                        prompt_injection_suspected=acc.prompt_injection_suspected,
+                    )
+                )
+                continue
+
             is_free_text = sig.is_free_text_header or st.is_likely_free_text
 
             # 1. Free-text columns report every embedded PII finding
@@ -558,6 +691,7 @@ class DSPMScanner:
         return ScanReport(
             file_path=source_name,
             pii_types_found=pii_types_found,
+            risk=compute_risk_summary(all_cell_findings),
             columns=column_summaries,
             cell_findings=all_cell_findings,
             security=security,

@@ -6,18 +6,25 @@ from sentra_dspm.models import (
     ColumnSummary,
     DetectionTier,
     EntityType,
+    RiskLevel,
+    RiskSummary,
     ScanMetrics,
     ScanReport,
     SecurityAudit,
 )
+from sentra_dspm.suppression import SuppressionEngine, SuppressionRule
 
 __all__ = [
     "CellFinding",
     "ColumnSummary",
     "DetectionTier",
     "EntityType",
+    "RiskLevel",
+    "RiskSummary",
     "ScanConfig",
     "ScanMetrics",
     "ScanReport",
     "SecurityAudit",
+    "SuppressionEngine",
+    "SuppressionRule",
 ]

@@ -17,6 +17,7 @@ class HeaderSignal:
     is_negative_for_dob: bool = False
     is_negative_for_person: bool = False
     is_single_name_part: bool = False  # e.g., first_name or last_name
+    dob_part: str | None = None  # "year" | "month" | "day" for split DOB columns
     is_free_text_header: bool = False
     is_generic_header: bool = False
     reason: str = ""
@@ -296,9 +297,19 @@ def analyze_header(header: str) -> HeaderSignal:
             likely_entity=EntityType.PHONE_NUMBER, strength=0.90, reason="header_token_phone"
         )
 
-    if ("dob" in tokens) or ("birth" in tokens and (tokens & {"date", "dt", "day"} or len(tokens) == 1)) or "birthday" in tokens:
+    if ("dob" in tokens) or ("birth" in tokens and (tokens & {"date", "dt", "day", "month", "year"} or len(tokens) == 1)) or "birthday" in tokens:
+        dob_part: str | None = None
+        if "year" in tokens or "yr" in tokens:
+            dob_part = "year"
+        elif "month" in tokens or "mo" in tokens:
+            dob_part = "month"
+        elif "day" in tokens and "birthday" not in tokens:
+            dob_part = "day"
         return HeaderSignal(
-            likely_entity=EntityType.DATE_OF_BIRTH, strength=0.95, reason="header_token_dob"
+            likely_entity=EntityType.DATE_OF_BIRTH,
+            strength=0.95,
+            dob_part=dob_part,
+            reason=f"header_token_dob_{dob_part}" if dob_part else "header_token_dob",
         )
 
     if not is_neg_person and ("name" in tokens and not (tokens & {"user", "file", "host", "domain", "server", "app", "table", "column", "db"})):

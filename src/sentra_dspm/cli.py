@@ -23,7 +23,13 @@ def _print_table_report(report: ScanReport, console: Console) -> None:
         f"({report.metrics.rows_per_second:,.0f} rows/s)"
     )
     found_str = ", ".join(e.value for e in report.pii_types_found) or "None"
-    console.print(f"PII Types Detected: [bold yellow]{found_str}[/bold yellow]\n")
+    console.print(f"PII Types Detected: [bold yellow]{found_str}[/bold yellow]")
+    risk = report.risk
+    console.print(
+        f"Composite Risk Level: [bold red]{risk.overall_level.value}[/bold red] "
+        f"(Critical={risk.critical_rows}, High={risk.high_rows}, "
+        f"Medium={risk.medium_rows}, Low={risk.low_rows})\n"
+    )
 
     table = Table(title="Column Classification Summary", show_lines=False)
     table.add_column("Column", style="bold")
@@ -92,6 +98,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional output path to write a redacted copy of the CSV",
     )
+    scan_cmd.add_argument(
+        "--suppress",
+        type=Path,
+        default=None,
+        help="Optional path to a JSON file containing tenant suppression rules",
+    )
     return parser
 
 
@@ -107,7 +119,14 @@ def main(argv: list[str] | None = None) -> int:
         config = ScanConfig.from_env(enable_llm=args.llm)
         config.strict_ssa = args.strict_ssa
 
-        scanner = DSPMScanner(config=config)
+        from sentra_dspm.suppression import SuppressionEngine
+
+        suppression = (
+            SuppressionEngine.from_json_file(args.suppress)
+            if args.suppress is not None
+            else SuppressionEngine()
+        )
+        scanner = DSPMScanner(config=config, suppression=suppression)
         report = scanner.scan_file(args.csv_file)
 
         if args.redact is not None:

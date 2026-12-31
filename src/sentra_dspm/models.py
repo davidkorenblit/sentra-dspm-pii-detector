@@ -26,6 +26,27 @@ class DetectionTier(StrEnum):
     TIER_3_LLM_ESCALATION = "TIER_3_LLM_ESCALATION"
 
 
+class RiskLevel(StrEnum):
+    """Composite row/file sensitivity risk level."""
+
+    NONE = "NONE"
+    LOW = "LOW"
+    MEDIUM = "MEDIUM"
+    HIGH = "HIGH"
+    CRITICAL = "CRITICAL"
+
+
+class RiskSummary(BaseModel):
+    """Composite risk assessment based on co-occurring PII combinations per row."""
+
+    overall_level: RiskLevel = RiskLevel.NONE
+    critical_rows: int = 0
+    high_rows: int = 0
+    medium_rows: int = 0
+    low_rows: int = 0
+    top_risk_combinations: list[str] = Field(default_factory=list)
+
+
 class DetectionMatch(BaseModel):
     """A single detector hit inside a cell value (before report aggregation)."""
 
@@ -76,6 +97,7 @@ class SecurityAudit(BaseModel):
     deterministic_vetoes: int = 0
     llm_calls_made: int = 0
     llm_fallbacks_triggered: int = 0
+    suppressed_findings: int = 0
     raw_pii_sent_to_llm: bool = False
     flagged_locations: list[str] = Field(default_factory=list)
 
@@ -96,6 +118,7 @@ class ScanReport(BaseModel):
 
     file_path: str
     pii_types_found: list[EntityType] = Field(default_factory=list)
+    risk: RiskSummary = Field(default_factory=RiskSummary)
     columns: list[ColumnSummary] = Field(default_factory=list)
     cell_findings: list[CellFinding] = Field(default_factory=list)
     security: SecurityAudit = Field(default_factory=SecurityAudit)

@@ -7,9 +7,47 @@ requiring heavy native C++ NLP wheels. Ambiguous columns can still be escalated 
 from __future__ import annotations
 
 import re
+from typing import Protocol
 
 from sentra_dspm.masking import mask_value
 from sentra_dspm.models import DetectionMatch, DetectionTier, EntityType
+
+
+class NERBackend(Protocol):
+    """Optional Tier 2.5 pluggable local NER backend (e.g., ONNX / GLiNER)."""
+
+    def extract_persons(self, text: str) -> list[str]: ...
+
+
+# Hebrew common first & last names + non-name exclusions (Tier 2.5 multilingual support)
+_HEBREW_FIRST_NAMES: frozenset[str] = frozenset(
+    {
+        "דוד", "מאיה", "נועם", "מייתר", "יעל", "אורי", "תמר", "שרה", "משה", "אבי",
+        "רון", "עומר", "שירה", "דנה", "איתי", "יונתן", "יובל", "תומר", "עידן", "רועי",
+        "עמית", "גל", "טל", "ליאור", "אלון", "יוסי", "אלעד", "אייל", "ניר", "גיא",
+        "שי", "נדב", "אופיר", "אסף", "דור", "בר", "מתן", "יניב", "קובי", "אורן",
+        "נועה", "מיכל", "עדי", "רותם", "מור", "שיר", "הדר", "סתיו", "רוני", "ענבל",
+        "קרן", "ענת", "אורלי", "גלית", "הילה", "אביגיל", "איילת", "אפרת", "שני", "ירדן",
+        "דניאל", "אדם", "איתן", "אריאל", "ליאם", "אלה", "תום", "בן", "עומרי", "אור",
+    }
+)
+_HEBREW_LAST_NAMES: frozenset[str] = frozenset(
+    {
+        "כהן", "לוי", "מזרחי", "פרץ", "ביטון", "דהן", "אברהם", "פרידמן", "מלכה",
+        "אזולאי", "כץ", "יוסף", "עמר", "אוחיון", "חדד", "גבאי", "בן-דוד", "שפירא",
+        "גולדברג", "קליין", "וייס", "שטרן", "רוזנברג", "שוורץ", "גוי", "קורנבליט",
+        "ברק", "שרון", "גולן", "אלון", "הראל", "סגל", "רובין", "טל", "בר", "שחר",
+    }
+)
+_HEBREW_NON_NAMES: frozenset[str] = frozenset(
+    {
+        'בע"מ', "בעמ", "חברה", "בנק", "טכנולוגיות", "מערכות", "פתרונות", "אבטחה",
+        "תל", "אביב", "ירושלים", "חיפה", "באר", "שבע", "רמת", "גן", "הרצליה", "ישראל",
+        "פעיל", "ממתין", "הושלם", "בוטל", "הזמנה", "חשבונית", "תשלום", "לקוח", "מנהל",
+    }
+)
+_HEBREW_TOKEN_RE = re.compile(r"^[\u0590-\u05ff][\u0590-\u05ff'\-\"]{0,24}$")
+_CYRILLIC_TOKEN_RE = re.compile(r"^[\u0400-\u04ff][\u0400-\u04ff'\-]{1,24}$")
 
 # Honorifics and generational suffixes strongly indicating a person
 _HONORIFICS: frozenset[str] = frozenset(
@@ -249,6 +287,59 @@ def detect_person_name(
 
     if not tokens or len(tokens) > 4:
         return None
+
+    # Check if tokens are Hebrew script (Tier 2.5 multilingual support)
+    if all(_HEBREW_TOKEN_RE.fullmatch(t) for t in tokens):
+        if any(t in _HEBREW_NON_NAMES for t in tokens):
+            return None
+        if len(tokens) == 1:
+            if allow_single_token and (tokens[0] in _HEBREW_FIRST_NAMES or tokens[0] in _HEBREW_LAST_NAMES or header_supports_name):
+                return DetectionMatch(
+                    entity_type=EntityType.PERSON_NAME,
+                    confidence=0.92 if (tokens[0] in _HEBREW_FIRST_NAMES or tokens[0] in _HEBREW_LAST_NAMES) else 0.82,
+                    raw_match=text,
+                    masked_value=mask_value(text, EntityType.PERSON_NAME),
+                    tier=DetectionTier.TIER_2_CONTEXT_NLP,
+                    reasons=["hebrew_single_name_part"],
+                    deterministic_lock=False,
+                )
+            return None
+        first_he = tokens[0] in _HEBREW_FIRST_NAMES
+        last_he = tokens[-1] in _HEBREW_LAST_NAMES
+        if first_he and last_he:
+            conf = 0.96
+            reasons_he = ["hebrew_known_first_name", "hebrew_known_last_name"]
+        elif header_supports_name or first_he or last_he:
+            conf = 0.88 if (first_he or last_he) else 0.82
+            reasons_he = ["hebrew_person_name"]
+        else:
+            return None
+        return DetectionMatch(
+            entity_type=EntityType.PERSON_NAME,
+            confidence=conf,
+            raw_match=text,
+            masked_value=mask_value(text, EntityType.PERSON_NAME),
+            tier=DetectionTier.TIER_2_CONTEXT_NLP,
+            reasons=reasons_he,
+            deterministic_lock=False,
+        )
+
+    # Check Cyrillic title-case names (e.g. Иван Петров)
+    if (
+        len(tokens) in (2, 3)
+        and all(_CYRILLIC_TOKEN_RE.fullmatch(t) for t in tokens)
+        and all(t[0].isupper() for t in tokens)
+    ):
+        conf = 0.90 if header_supports_name else 0.55
+        return DetectionMatch(
+            entity_type=EntityType.PERSON_NAME,
+            confidence=conf,
+            raw_match=text,
+            masked_value=mask_value(text, EntityType.PERSON_NAME),
+            tier=DetectionTier.TIER_2_CONTEXT_NLP,
+            reasons=["cyrillic_title_case_name"],
+            deterministic_lock=False,
+        )
 
     if not all(_NAME_TOKEN_RE.fullmatch(t) for t in tokens):
         return None
