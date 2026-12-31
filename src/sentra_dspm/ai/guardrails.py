@@ -59,10 +59,13 @@ def detect_prompt_injection(text: str) -> list[str]:
 
 
 def sanitize_untrusted_text(text: str, max_len: int = 150) -> str:
-    """Strip unsafe characters, neutralize boundary tags, and truncate length."""
+    """Strip unsafe characters, neutralize boundary tags and injection clauses, and truncate."""
     cleaned = _UNSAFE_CHARS_RE.sub(" ", text)
     # Neutralize any attempt to close our structural boundary
     cleaned = re.sub(r"(?i)</?untrusted_data>", "[TAG_STRIPPED]", cleaned)
+    # Defense-in-depth: redact detected prompt-injection clauses before reaching the LLM
+    for _name, pattern in _INJECTION_PATTERNS:
+        cleaned = pattern.sub("[INJECTION_REDACTED]", cleaned)
     cleaned = " ".join(cleaned.split())
     if len(cleaned) > max_len:
         cleaned = cleaned[: max_len - 3] + "..."

@@ -28,7 +28,13 @@ Any code interacting with untrusted CSV content or LLM APIs MUST enforce:
 - Produce a clear **Evaluation & Security Scorecard** (per-entity Precision/Recall/F1, security check pass rate, throughput, and Tier 3 escalation cost) to present results cleanly.
 - Keep productionization (cloud connectors, distributed workers, observability) documented in `PLAN.md` as design-only until Milestone 1 is verified.
 
-## 5. Coding & Testing Standards
+## 5. Live LLM Test Selection Policy (Auto-LLM Judge)
+To balance zero-cost CI speed with honest live AI Red-Team verification:
+- **Offline CI (default, \$0)**: Run `pytest` and `python scripts/run_eval_harness.py --offline` on Tier 1, CLI, docs, or test-only changes.
+- **Live Gemini Red-Team (`--auto-llm` / `--live-llm`)**: Automatically triggered when `git diff` touches `src/sentra_dspm/ai/`, `src/sentra_dspm/config.py`, or `src/sentra_dspm/pipeline.py`, or before any Release/Submission.
+- **Hard Budget Cap**: Automated live runs MUST enforce `--max-llm-calls 4` (fractions of a cent) via `BudgetCappedLLMProxy`.
+
+## 6. Coding & Testing Standards
 - **Python**: 3.11+ with full type annotations.
 - **Validation**: Use Pydantic v2 models for all findings, reports, and LLM schemas.
 - **Testing (`pytest`)**:
@@ -37,7 +43,7 @@ Any code interacting with untrusted CSV content or LLM APIs MUST enforce:
   - Run `pytest` and `ruff check` before concluding any implementation milestone.
 - **Modularity**: Keep detectors decoupled so each PII type can be tested, benchmarked, and tuned independently.
 
-## 6. Project Skills
+## 7. Project Skills
 Check `.agents/skills/` for project-specific workflows:
 - `pii-eval-benchmark`: Evaluate Precision/Recall/F1 and inspect FP/FN errors.
 - `dspm-security-guardrails`: Audit prompt-injection defenses and data minimization.
