@@ -53,7 +53,7 @@ class ScanConfig(BaseModel):
     def from_env(cls, enable_llm: bool | None = None) -> ScanConfig:
         """Load optional Tier 3 settings from environment / .env file."""
         load_dotenv(override=False)
-        provider = os.getenv("SENTRA_DSPM_LLM_PROVIDER", "none").strip().lower()
+        provider = os.getenv("SENTRA_DSPM_LLM_PROVIDER", "").strip().lower()
         gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
         model = os.getenv("SENTRA_DSPM_GEMINI_MODEL", "gemini-2.5-flash-lite").strip()
         fallbacks_raw = os.getenv(
@@ -61,6 +61,9 @@ class ScanConfig(BaseModel):
             "gemini-2.5-flash,gemini-2.0-flash-lite",
         )
         fallbacks = [m.strip() for m in fallbacks_raw.split(",") if m.strip()]
+
+        if not provider or provider == "none":
+            provider = "gemini" if gemini_key else "none"
 
         should_enable = (
             enable_llm
