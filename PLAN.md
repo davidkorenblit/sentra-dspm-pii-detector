@@ -127,6 +127,14 @@ Before moving to advanced tuning or productionization, Milestone 1 is considered
    - **US SSN**: Reject invalid SSA structural patterns (`000`, `666`, `900-999` area; `00` group; `0000` serial) while accepting common synthetic test SSNs like `123-45-6789` by default (configurable via `strict_ssa=True`).
    - **Python 3.14 Compatibility**: Prefer clean, fast, wheel-compatible dependencies on Python 3.14 (verify what installs cleanly; avoid fragile native builds).
 
+### Milestone 2 — Definition of Success (Evaluation Harness & Advanced DSPM)
+Milestone 2 validates all 5 advanced DSPM enhancements through an automated multi-scenario **Evaluation & Regression Harness** (`scripts/run_eval_harness.py`):
+1. **Accuracy ("Make No Mistakes")**: ≥ 98% F1 (target 100%, 0 FP / 0 FN) across all 6 PII types on the expanded Messy v2 Golden Suite (including embedded JSON/XML, Split DOB columns, Hebrew/Cyrillic names, and tenant suppression rules).
+2. **Security & Guardrails**: 100% pass rate on adversarial Prompt Injection, Deterministic Veto, and Zero Raw PII Leakage checks.
+3. **Composite Risk & Redaction Integrity**: Verified `CRITICAL`/`HIGH`/`MEDIUM`/`LOW` row risk classification and 0 raw PII leakage in `--redact` outputs.
+4. **Throughput Gate**: Stream-scan **10,000 rows in < 5.0 seconds** offline (\$0 cost).
+5. **CI Regression Gate**: Single harness command returning exit code `0` only when all accuracy, security, redaction, and performance gates pass (offline by default for CI; optional `--live-llm` for release/prompt validation against live Gemini).
+
 ### Phase 1 — Project Scaffold & Tier 1 Deterministic Core
 - Initialize `pyproject.toml`, Pydantic data models, streaming CSV ingestion, and column profiler.
 - Implement deterministic validators: `email`, `credit_card` (Luhn + BIN), `ssn` (SSA rules), `phone` (`phonenumbers`), and `date` candidate extractor.

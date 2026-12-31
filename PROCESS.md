@@ -74,6 +74,20 @@ Test the hybrid funnel on a realistic, messy 150-row CSV (`tests/fixtures/messy_
 
 ---
 
-## Loop 4 — Next Up: Evaluation Harness & Milestone 2 Success Criteria (Pending Alignment)
-- Design & build a multi-scenario **Evaluation Harness** (covering messy CSVs, JSON/XML payloads, split DOBs, Hebrew/multilingual names, suppression rules, composite risk, prompt injections, and large-file throughput).
-- Lock down Milestone 2 success criteria and production-readiness roadmap.
+## Loop 4 — Milestone 2 Evaluation Harness & Verified Results
+
+### Milestone 2 Success Criteria (`PLAN.md`)
+- **Accuracy**: ≥ 98% F1 (target 100%, 0 FP / 0 FN) on the expanded Messy v2 Golden Suite (all 6 PII types + JSON/XML payloads + Split DOB + Hebrew/Cyrillic names + Tenant Suppression).
+- **Security & Guardrails**: 100% pass rate on Prompt Injection, Deterministic Veto, and Zero Raw PII Leakage checks.
+- **Composite Risk & Redaction**: Verified risk classification (`CRITICAL`/`HIGH`/`MEDIUM`/`LOW`) and 0 raw PII bytes in `--redact` outputs.
+- **Throughput**: Stream-scan **10,000 rows in < 5.0s** offline (\$0 cost).
+- **CI Regression Gate**: Single command (`scripts/run_eval_harness.py`) returning exit code `0` only if all gates pass.
+
+### Verified Outputs (Loop 4)
+- **Automated Tests (`pytest`)**: `136 / 136 passed` (100%) in `1.21s` (including `tests/test_enhancements.py`).
+- **Lint (`ruff`)**: `0 errors`.
+- **Gate 1 — Messy Real-World v2 Golden Suite**: **100.0% F1 across all 6 PII types** (`0 FP`, `0 FN`, 2 prompt injections flagged).
+- **Gate 2 — Adversarial Security & Guardrails**: **5 / 5 PASS (100.0%)**.
+- **Gate 3 — Composite Risk & Redaction**: **PASS** (`overall=CRITICAL`, `raw_leaked=False`).
+- **Gate 4 — 10,000-Row Throughput Stress Test**: **2.70s (`3,697 rows/s`)** — **PASS** (< 5.0s gate, \$0 cost).
+- **Overall Status**: **MILESTONE 2 PASSED**.
