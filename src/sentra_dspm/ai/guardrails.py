@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import re
-from typing import Literal
+from statistics import median
+from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field
 
@@ -11,6 +12,19 @@ from sentra_dspm.detectors.credit_card import extract_credit_cards
 from sentra_dspm.detectors.email import extract_emails
 from sentra_dspm.detectors.ssn import extract_ssns
 from sentra_dspm.models import EntityType
+
+
+class InjectionGuardBackend(Protocol):
+    """Optional pluggable local semantic injection classifier (e.g. DeBERTa / Prompt-Guard)."""
+
+    def is_prompt_injection(self, text: str) -> bool: ...
+
+
+class SemanticGuardDecision(BaseModel):
+    """Strict boolean-only output schema for Stage 2 Semantic Injection Guard."""
+
+    is_injection: bool
+    reason: str = Field(default="", max_length=120)
 
 # Control characters and Unicode bidirectional / zero-width smuggling characters
 _UNSAFE_CHARS_RE = re.compile(r"[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]")
@@ -84,27 +98,89 @@ def scrub_confirmed_pii_for_llm(text: str) -> str:
     return scrubbed
 
 
+def is_structurally_anomalous_sample(sample: str, median_len: float) -> bool:
+    """Stage 1 deterministic anomaly check (100% immune to prompt injection).
+
+    Flags cells that look like full prose sentences or are abnormally long compared to
+    structured peers in the same column (e.g., subtle indirect injections without keywords).
+    """
+    text = sample.strip()
+    if not text:
+        return False
+    if detect_prompt_injection(text):
+        return True
+    words = text.split()
+    if len(words) >= 6:
+        return True
+    return len(text) > max(45.0, median_len * 2.2)
+
+
 def prepare_safe_llm_samples(
     samples: list[str],
     *,
     max_samples: int = 8,
     max_len: int = 150,
-) -> tuple[list[str], list[str]]:
-    """Sanitize, scrub raw PII, and inspect samples for prompt-injection attempts.
+    semantic_guard: InjectionGuardBackend | None = None,
+) -> tuple[list[str], list[str], int, int]:
+    """3-stage safe sample selector:
+    1. Deterministic Clean-Sample Preference & Length/Sentence Anomaly Filter ($0, injection-proof).
+    2. Optional Stage 2 Semantic Injection Guard (only on residual anomalous samples, fail-closed).
+    3. Raw PII scrubbing + sanitization.
 
-    Returns (safe_samples, injection_hits).
+    Returns (safe_samples, injection_hits, anomalous_filtered_count, semantic_guard_blocks).
     """
-    safe: list[str] = []
+    if not samples:
+        return [], [], 0, 0
+
+    lengths = [len(s.strip()) for s in samples if s.strip()]
+    med_len = float(median(lengths)) if lengths else 20.0
+
+    clean_candidates: list[str] = []
+    anomalous_candidates: list[str] = []
     injection_hits: list[str] = []
 
-    for raw in samples[:max_samples]:
+    for raw in samples:
         hits = detect_prompt_injection(raw)
         if hits:
             injection_hits.extend(hits)
+        if is_structurally_anomalous_sample(raw, med_len):
+            anomalous_candidates.append(raw)
+        else:
+            clean_candidates.append(raw)
+
+    anomalous_filtered = 0
+    semantic_blocks = 0
+
+    # Stage 1: Clean-Sample Preference — if we have >= 3 clean peers, drop anomalous cells completely!
+    if len(clean_candidates) >= 3:
+        selected = clean_candidates[:max_samples]
+        anomalous_filtered = len(anomalous_candidates)
+    else:
+        selected = list(clean_candidates)
+        # Stage 2: Check residual anomalous cells with optional Semantic Guard (fail-closed)
+        for cand in anomalous_candidates:
+            if len(selected) >= max_samples:
+                anomalous_filtered += 1
+                continue
+            if semantic_guard is not None:
+                try:
+                    if semantic_guard.is_prompt_injection(sanitize_untrusted_text(cand, max_len=max_len)):
+                        semantic_blocks += 1
+                        anomalous_filtered += 1
+                        continue
+                except Exception:
+                    # Fail-closed: drop sample on any guard error
+                    semantic_blocks += 1
+                    anomalous_filtered += 1
+                    continue
+            selected.append(cand)
+
+    safe: list[str] = []
+    for raw in selected[:max_samples]:
         scrubbed = scrub_confirmed_pii_for_llm(raw)
         safe.append(sanitize_untrusted_text(scrubbed, max_len=max_len))
 
-    return safe, list(dict.fromkeys(injection_hits))
+    return safe, list(dict.fromkeys(injection_hits)), anomalous_filtered, semantic_blocks
 
 
 def enforce_deterministic_veto(

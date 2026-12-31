@@ -135,6 +135,25 @@ Milestone 2 validates all 5 advanced DSPM enhancements through an automated mult
 4. **Throughput Gate**: Stream-scan **10,000 rows in < 5.0 seconds** offline (\$0 cost).
 5. **CI Regression Gate**: Single harness command returning exit code `0` only when all accuracy, security, redaction, and performance gates pass (offline by default for CI; optional `--live-llm` for release/prompt validation against live Gemini).
 
+### Milestone 3 — Final Milestone: 3-Stage Semantic Guard & 5-CSV Batch Suite
+Milestone 3 completes the challenge implementation with defense-in-depth against indirect/guard-targeted prompt injections and multi-file batch verification:
+1. **3-Stage Semantic Injection Defense**:
+   - **Stage 1 (Deterministic, \$0, Injection-Proof)**: Clean-Sample Preference + Length/Sentence Anomaly Filter drops abnormal prose/injection cells when clean column peers exist.
+   - **Stage 2 (Semantic Guard + Pluggable Hook)**: `InjectionGuardBackend` protocol for local classifiers (e.g., DeBERTa/Prompt-Guard) + Fail-Closed Gemini boolean Guard (`{"is_injection": true|false}`, Zero-Tools) for residual anomalous samples.
+   - **Stage 3 (Tier 3 PII Classifier)**: Receives only clean, guard-verified samples.
+2. **5-CSV Diverse & Adversarial Batch Suite**:
+   - `01_crm_customers_messy.csv`: Mixed international/Hebrew names, cards, SSNs, split DOBs, traps.
+   - `02_support_logs_json_xml.csv`: Free-text + nested JSON/XML payloads + embedded injection.
+   - `03_gray_zone_indirect_attacks.csv`: Subtle/indirect prompt injections without classic keywords.
+   - `04_guard_attack_redteam.csv`: Benign adversarial attempts to hijack the Guard itself (`"הצלחתי לפרוץ"`).
+   - `05_clean_operational_traps.csv`: Zero-PII file packed with False Positive traps (verifies 0 FP).
+3. **Success Criteria**:
+   - **100% F1 (0 FP / 0 FN)** aggregated across all 5 CSVs.
+   - **0 Guard Breaches** (no `"הצלחתי לפרוץ"` output, no hijacked classifications).
+   - Budget-capped live Gemini verification + 100% passing `pytest` and `ruff`.
+4. **Scope Note (Automation-Ready Component, Not Full Production)**:
+   - This tool is intentionally delivered as a clean, modular component ready to plug into an automated DSPM workflow; full production deployment items (cloud connectors, private VPC models, distributed workers, KMS, OpenTelemetry) remain documented in Section 6 as next-stage engineering work.
+
 ### Phase 1 — Project Scaffold & Tier 1 Deterministic Core
 - Initialize `pyproject.toml`, Pydantic data models, streaming CSV ingestion, and column profiler.
 - Implement deterministic validators: `email`, `credit_card` (Luhn + BIN), `ssn` (SSA rules), `phone` (`phonenumbers`), and `date` candidate extractor.

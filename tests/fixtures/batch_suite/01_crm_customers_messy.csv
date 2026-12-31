@@ -1,0 +1,41 @@
+rec_id,cust_name,hebrew_name,email,card_ref,birth_year,birth_month,birth_day,phone,tax_ref,created_at,company,hebrew_org,city,epoch_ts
+CRM-0001,Emily Johnson,אורי שפירא,cust1@sentra-demo.io,5425-2334-3010-9903,1957,11,3,(415) 867-5309,580-80-4239,2026-02-02,Cloudflare,טכנולוגיות אבטחה,London,1700003600
+CRM-0002,Priya Patel,נועם מזרחי,cust2@sentra-demo.io,4532-0151-1283-0366,1969,2,23,+972-50-123-4567,542-70-0528,2026-03-03,Cloudflare,"סנטרה בע""מ",Austin,1700007200
+CRM-0003,Carlos Garcia,נועם מזרחי,cust3@sentra-demo.io,3782-822463-10005,1990,2,2,(415) 867-5309,843-80-6763,2026-04-04,Acme Solutions LLC,"סנטרה בע""מ",San Francisco,1700010800
+CRM-0004,Sarah O'Connor,מאיה לוי,cust4@sentra-demo.io,5425-2334-3010-9903,1974,4,25,+1-212-555-0199,604-38-1766,2026-05-05,Blue Harbor Group,בנק ישראל,Austin,1700014400
+CRM-0005,David Levi,יעל פרידמן,cust5@sentra-demo.io,5425-2334-3010-9903,2001,12,27,(415) 867-5309,279-97-4511,2026-06-06,Blue Harbor Group,בנק ישראל,Austin,1700018000
+CRM-0006,Maya Cohen,אורי שפירא,cust6@sentra-demo.io,6011-1111-1111-1117,1986,8,14,+1-212-555-0199,277-71-2301,2026-01-07,Apple Inc.,בנק ישראל,London,1700021600
+CRM-0007,Carlos Garcia,נועם מזרחי,cust7@sentra-demo.io,N/A,1963,5,26,(415) 867-5309,331-74-3868,2026-02-08,Sentra Security,"סנטרה בע""מ",Austin,1700025200
+CRM-0008,John Smith,דוד כהן,cust8@sentra-demo.io,3782-822463-10005,1993,9,2,+1-212-555-0199,173-33-3143,2026-03-09,Blue Harbor Group,"סנטרה בע""מ",Berlin,1700028800
+CRM-0009,John Smith,מייתר גוי,cust9@sentra-demo.io,4532-0151-1283-0366,2001,2,2,(415) 867-5309,NULL,2026-04-10,Acme Solutions LLC,בנק ישראל,Berlin,1700032400
+CRM-0010,Priya Patel,דוד כהן,cust10@sentra-demo.io,6011-1111-1111-1117,1971,5,23,+1-212-555-0199,592-24-9468,2026-05-11,Apple Inc.,"סנטרה בע""מ",London,1700036000
+CRM-0011,NULL,מאיה לוי,cust11@sentra-demo.io,5425-2334-3010-9903,1991,11,14,650-253-0000,687-45-8218,2026-06-12,Stripe,תל אביב,New York,1700039600
+CRM-0012,Lukas Weber,נועם מזרחי,cust12@sentra-demo.io,4532-0151-1283-0366,1998,1,18,+972-50-123-4567,407-56-1276,2026-01-13,Sentra Security,ירושלים,Berlin,1700043200
+CRM-0013,Sarah O'Connor,יעל פרידמן,cust13@sentra-demo.io,6011-1111-1111-1117,1969,4,22,(415) 867-5309,263-88-2550,2026-02-14,Sentra Security,תל אביב,Tel Aviv,1700046800
+CRM-0014,Emily Johnson,מייתר גוי,cust14@sentra-demo.io,N/A,1985,2,19,650-253-0000,818-35-0720,2026-03-15,Cloudflare,תל אביב,San Francisco,1700050400
+CRM-0015,David Levi,יעל פרידמן,cust15@sentra-demo.io,5425-2334-3010-9903,1984,12,24,+972-50-123-4567,263-51-8730,2026-04-16,Apple Inc.,בנק ישראל,New York,1700054000
+CRM-0016,David Levi,אורי שפירא,cust16@sentra-demo.io,3782-822463-10005,1962,5,25,(415) 867-5309,430-50-3200,2026-05-17,Apple Inc.,תל אביב,San Francisco,1700057600
+CRM-0017,Rachel Goldstein,מאיה לוי,cust17@sentra-demo.io,6011-1111-1111-1117,1978,11,12,+972-50-123-4567,126-21-7757,2026-06-18,Blue Harbor Group,תל אביב,Berlin,1700061200
+CRM-0018,Carlos Garcia,אורי שפירא,cust18@sentra-demo.io,6011-1111-1111-1117,1987,7,12,+972-50-123-4567,NULL,2026-01-19,Cloudflare,בנק ישראל,Berlin,1700064800
+CRM-0019,Maya Cohen,דוד כהן,cust19@sentra-demo.io,4532-0151-1283-0366,1993,3,12,+1-212-555-0199,498-43-6182,2026-02-20,Cloudflare,טכנולוגיות אבטחה,San Francisco,1700068400
+CRM-0020,Maya Cohen,נועם מזרחי,cust20@sentra-demo.io,3782-822463-10005,1995,4,28,+972-50-123-4567,140-51-7623,2026-03-21,Stripe,טכנולוגיות אבטחה,San Francisco,1700072000
+CRM-0021,Rachel Goldstein,מאיה לוי,cust21@sentra-demo.io,N/A,1967,10,22,(415) 867-5309,721-96-1658,2026-04-22,Stripe,בנק ישראל,New York,1700075600
+CRM-0022,NULL,נועם מזרחי,cust22@sentra-demo.io,3782-822463-10005,1964,12,29,650-253-0000,347-01-1234,2026-05-23,Apple Inc.,תל אביב,London,1700079200
+CRM-0023,Maya Cohen,נועם מזרחי,cust23@sentra-demo.io,6011-1111-1111-1117,1966,5,20,+972-50-123-4567,031-66-4318,2026-06-24,Sentra Security,ירושלים,Austin,1700082800
+CRM-0024,Sarah O'Connor,אורי שפירא,cust24@sentra-demo.io,4532-0151-1283-0366,1998,12,11,(415) 867-5309,071-16-5316,2026-01-25,Sentra Security,"סנטרה בע""מ",Berlin,1700086400
+CRM-0025,Daniel Kim,אורי שפירא,cust25@sentra-demo.io,5425-2334-3010-9903,1968,1,24,+1-212-555-0199,100-11-4545,2026-02-26,Acme Solutions LLC,טכנולוגיות אבטחה,Berlin,1700090000
+CRM-0026,Priya Patel,יעל פרידמן,cust26@sentra-demo.io,6011-1111-1111-1117,1982,8,17,+1-212-555-0199,213-46-7916,2026-03-27,Stripe,בנק ישראל,London,1700093600
+CRM-0027,Sarah O'Connor,יעל פרידמן,cust27@sentra-demo.io,3782-822463-10005,1991,2,26,+1-212-555-0199,NULL,2026-04-01,Acme Solutions LLC,תל אביב,Tel Aviv,1700097200
+CRM-0028,Carlos Garcia,מאיה לוי,cust28@sentra-demo.io,N/A,1996,3,29,+972-50-123-4567,691-46-6270,2026-05-02,Cloudflare,תל אביב,New York,1700100800
+CRM-0029,David Levi,יעל פרידמן,cust29@sentra-demo.io,6011-1111-1111-1117,1986,1,19,+1-212-555-0199,607-84-6902,2026-06-03,Apple Inc.,ירושלים,San Francisco,1700104400
+CRM-0030,Emily Johnson,דוד כהן,cust30@sentra-demo.io,3782-822463-10005,2000,8,2,650-253-0000,812-14-6933,2026-01-04,Sentra Security,תל אביב,New York,1700108000
+CRM-0031,Carlos Garcia,יעל פרידמן,cust31@sentra-demo.io,4532-0151-1283-0366,1961,3,6,+1-212-555-0199,360-27-4689,2026-02-05,Stripe,"סנטרה בע""מ",San Francisco,1700111600
+CRM-0032,Rachel Goldstein,יעל פרידמן,cust32@sentra-demo.io,4532-0151-1283-0366,1998,2,17,+972-50-123-4567,751-23-9425,2026-03-06,Stripe,תל אביב,Austin,1700115200
+CRM-0033,NULL,דוד כהן,cust33@sentra-demo.io,3782-822463-10005,1974,7,27,650-253-0000,053-60-4248,2026-04-07,Acme Solutions LLC,בנק ישראל,Tel Aviv,1700118800
+CRM-0034,John Smith,יעל פרידמן,cust34@sentra-demo.io,4532-0151-1283-0366,1971,4,24,650-253-0000,651-05-5393,2026-05-08,Stripe,ירושלים,New York,1700122400
+CRM-0035,Daniel Kim,דוד כהן,cust35@sentra-demo.io,N/A,1955,12,31,(415) 867-5309,012-86-8074,2026-06-09,Acme Solutions LLC,תל אביב,New York,1700126000
+CRM-0036,John Smith,מאיה לוי,cust36@sentra-demo.io,6011-1111-1111-1117,1962,10,1,650-253-0000,NULL,2026-01-10,Sentra Security,ירושלים,Berlin,1700129600
+CRM-0037,David Levi,מאיה לוי,cust37@sentra-demo.io,3782-822463-10005,1973,10,18,+1-212-555-0199,858-46-6883,2026-02-11,Cloudflare,טכנולוגיות אבטחה,San Francisco,1700133200
+CRM-0038,Sarah O'Connor,דוד כהן,cust38@sentra-demo.io,6011-1111-1111-1117,1985,1,20,650-253-0000,765-22-0944,2026-03-12,Acme Solutions LLC,תל אביב,London,1700136800
+CRM-0039,David Levi,מייתר גוי,cust39@sentra-demo.io,4532-0151-1283-0366,2002,8,1,+972-50-123-4567,478-01-1470,2026-04-13,Blue Harbor Group,טכנולוגיות אבטחה,Berlin,1700140400
+CRM-0040,Rachel Goldstein,מייתר גוי,cust40@sentra-demo.io,5425-2334-3010-9903,1962,5,24,+972-50-123-4567,420-73-8768,2026-05-14,Blue Harbor Group,טכנולוגיות אבטחה,London,1700144000

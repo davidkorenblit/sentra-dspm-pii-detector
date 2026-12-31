@@ -11,12 +11,17 @@ from pathlib import Path
 from typing import Any
 
 from sentra_dspm.ai.guardrails import (
+    InjectionGuardBackend,
     detect_prompt_injection,
     enforce_deterministic_veto,
     prepare_safe_llm_samples,
     sanitize_untrusted_text,
 )
-from sentra_dspm.ai.llm_client import BaseLLMClassifier, create_llm_classifier
+from sentra_dspm.ai.llm_client import (
+    BaseLLMClassifier,
+    create_llm_classifier,
+    create_semantic_guard,
+)
 from sentra_dspm.config import ScanConfig
 from sentra_dspm.context.freetext import scan_free_text_cell
 from sentra_dspm.context.headers import HeaderSignal, analyze_header
@@ -118,11 +123,17 @@ class DSPMScanner:
         llm_classifier: BaseLLMClassifier | None = None,
         suppression: SuppressionEngine | None = None,
         ner_backend: NERBackend | None = None,
+        semantic_guard: InjectionGuardBackend | None = None,
     ) -> None:
         self.config = config or ScanConfig()
         self.llm = llm_classifier if llm_classifier is not None else create_llm_classifier(self.config)
         self.suppression = suppression or SuppressionEngine()
         self.ner_backend = ner_backend
+        self.semantic_guard = (
+            semantic_guard
+            if semantic_guard is not None
+            else (create_semantic_guard(self.config) if self.llm.enabled else None)
+        )
 
     def scan_file(self, file_path: str | Path) -> ScanReport:
         """Scan a CSV file from disk using streaming chunks."""
@@ -537,11 +548,14 @@ class DSPMScanner:
             escalated = False
             if is_gray_zone and not is_locked and self.llm.enabled:
                 escalated = True
-                safe_samples, inj_hits = prepare_safe_llm_samples(
+                safe_samples, inj_hits, anom_filtered, sem_blocks = prepare_safe_llm_samples(
                     st.samples,
                     max_samples=self.config.max_sample_cells_for_llm,
                     max_len=self.config.max_sample_char_length,
+                    semantic_guard=self.semantic_guard,
                 )
+                security.anomalous_samples_filtered += anom_filtered
+                security.semantic_guard_blocks += sem_blocks
                 if inj_hits:
                     acc.prompt_injection_suspected = True
 

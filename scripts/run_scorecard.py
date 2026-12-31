@@ -75,7 +75,7 @@ def run_security_checks() -> list[tuple[str, bool]]:
     )
 
     # 4. Zero raw PII leakage before LLM
-    safe, _ = prepare_safe_llm_samples(["card 4532-0151-1283-0366 ssn 234-56-7890"])
+    safe, _, _, _ = prepare_safe_llm_samples(["card 4532-0151-1283-0366 ssn 234-56-7890"])
     checks.append(
         (
             "Zero Raw PII Leakage (Pre-LLM Scrubbing)",

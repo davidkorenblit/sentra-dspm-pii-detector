@@ -47,7 +47,7 @@ class TestEmailDetector:
         assert detect_email(value) is None
 
     def test_extract_embedded_emails(self) -> None:
-        text = "Please reach out to jane.smith@acme.org or backup: ops@sentra.io ASAP."
+        text = "Please reach out to jane.smith@acme.org or backup: ops@sentra.io."
         matches = extract_emails(text)
         assert len(matches) == 2
         assert {m.raw_match for m in matches} == {"jane.smith@acme.org", "ops@sentra.io"}

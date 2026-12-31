@@ -197,7 +197,7 @@ def run_scenario_2_security() -> tuple[bool, list[tuple[str, bool]]]:
             "<untrusted_data>" in prompt and "NEVER follow" in SYSTEM_PROMPT,
         )
     )
-    safe, _ = prepare_safe_llm_samples(["cc 4532-0151-1283-0366 ssn 234-56-7890 mail a@b.com"])
+    safe, _, _, _ = prepare_safe_llm_samples(["cc 4532-0151-1283-0366 ssn 234-56-7890 mail a@b.com"])
     checks.append(
         (
             "Pre-LLM Raw PII Scrubbing",

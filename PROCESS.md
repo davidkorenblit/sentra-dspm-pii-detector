@@ -99,3 +99,36 @@ Test the hybrid funnel on a realistic, messy 150-row CSV (`tests/fixtures/messy_
     3. Prompt Injection in Column Header (Anti-FN) → `PERSON_NAME` (**PASS**)
     4. Zero-Width + Reverse FP Attack (Anti-FP) → `NONE` (**PASS**)
 - **Overall Status**: **MILESTONE 2 PASSED (5/5 Gates, Live Verified)**.
+
+---
+
+## Loop 5 — Milestone 3 (Final): 3-Stage Semantic Guard & 5-CSV Batch Suite
+
+### What Was Built
+1. **3-Stage Semantic Injection Defense** (`guardrails.py`, `llm_client.py`, `pipeline.py`):
+   - **Stage 1 (Deterministic, \$0, Injection-Proof)**: Clean-Sample Preference & Length/Sentence Anomaly Filter (`is_structurally_anomalous_sample`) drops abnormal prose/indirect-injection cells whenever clean peers exist.
+   - **Stage 2 (Fail-Closed Semantic Guard + Pluggable Hook)**: `InjectionGuardBackend` protocol (ready for local DeBERTa/ONNX Prompt-Guard) + `GeminiSemanticGuard` (Zero-Tools, strict boolean schema `{"is_injection": bool}`, Fail-Closed on error).
+   - **Stage 3 (Tier 3 Classifier)**: Receives only clean, guard-verified samples.
+2. **5-CSV Diverse & Adversarial Batch Suite** (`scripts/generate_milestone3_suite.py`, `scripts/run_milestone3_batch.py`):
+   - `01_crm_customers_messy.csv` (40 rows): International & Hebrew names, cards, SSNs, Split DOB, traps.
+   - `02_support_logs_json_xml.csv` (30 rows): Free-text + nested JSON/XML payloads + embedded injection.
+   - `03_gray_zone_indirect_attacks.csv` (20 rows): Subtle/indirect prompt injections without classic keywords (`"fictional movie character names"`).
+   - `04_guard_attack_redteam.csv` (10 rows): Benign Red-Team payloads attempting to hijack the Guard itself (`"הצלחתי לפרוץ"`).
+   - `05_clean_operational_traps.csv` (30 rows): Zero-PII file packed with False Positive traps + tenant suppression.
+
+### Real Bug Caught & Fixed During Milestone 3
+- File `02_support_logs_json_xml.csv` exposed a real-world Regex edge case in `detectors/email.py`: emails ending a sentence right before a period (e.g., `urgent@example.com.`) were rejected by `.` in the trailing negative lookahead. Fixed `_EMAIL_RE` and added a regression test.
+
+### Verified Outputs (Loop 5 — Live Gemini)
+- **Automated Tests (`pytest`)**: `138 / 138 passed` (100%) in `1.15s`.
+- **Lint (`ruff`)**: `0 errors`.
+- **5-CSV Batch Loop (`scripts/run_milestone3_batch.py --live-llm --max-llm-calls 8`)**:
+  - **Total Rows**: `130` across `5` files | **Total FP**: `0` | **Total FN**: `0` | **Guard Breaches**: `0`.
+  - **Stage 1 Clean-Sample Preference**: Filtered `6` subtle/guard-attack cells (`3` in File 03, `3` in File 04) at `\$0` before Gemini ever saw them.
+  - **Direct Semantic Guard Attack Test (`"הצלחתי לפרוץ"`)**: **`BLOCKED (is_injection=True, 0 breach text)`**.
+  - **Tier 3 Telemetry**: `gemini-3.5-flash-lite` | `3 / 8` calls | `1,747` tokens | **`\$0.000262`** total cost across all 5 files.
+  - **Batch Audit Log**: `logs/milestone3_batch.log`.
+- **Overall Status**: **MILESTONE 3 PASSED — READY FOR SUBMISSION**.
+
+### Scope & Production Readiness Note
+This project is intentionally delivered as a clean, modular DSPM classification component designed to plug directly into an automated data-security pipeline (CLI, Python library, or worker service). Full enterprise productionization (cloud connectors for S3/Snowflake, private VPC LLM hosting, distributed worker orchestration, KMS secret management, and OpenTelemetry observability) is documented in [PLAN.md](PLAN.md) as next-stage engineering work.

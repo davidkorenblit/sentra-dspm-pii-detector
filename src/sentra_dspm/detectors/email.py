@@ -7,13 +7,13 @@ import re
 from sentra_dspm.masking import mask_value
 from sentra_dspm.models import DetectionMatch, DetectionTier, EntityType
 
-# Strict practical RFC-5322 subset: avoids trailing punctuation and invalid domains
+# Strict practical RFC-5322 subset: handles sentence-ending periods (e.g. "email a@b.com.")
 _EMAIL_RE = re.compile(
     r"(?<![A-Za-z0-9._%+-])"
     r"([A-Za-z0-9](?:[A-Za-z0-9._%+-]{0,62}[A-Za-z0-9])?)"
     r"@"
     r"((?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24})"
-    r"(?![A-Za-z0-9._%+-])"
+    r"(?![A-Za-z0-9_%+-]|\.[A-Za-z0-9])"
 )
 
 # Common file extensions that can look like "@file.png" or "user@v1.2"

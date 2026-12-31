@@ -94,6 +94,8 @@ class SecurityAudit(BaseModel):
     """Security & guardrails telemetry for the scan."""
 
     prompt_injection_flags: int = 0
+    anomalous_samples_filtered: int = 0
+    semantic_guard_blocks: int = 0
     deterministic_vetoes: int = 0
     llm_calls_made: int = 0
     llm_fallbacks_triggered: int = 0
