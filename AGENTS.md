@@ -21,7 +21,14 @@ Any code interacting with untrusted CSV content or LLM APIs MUST enforce:
 4. **Stateless & Tool-less LLM Calls**: Classification LLM calls must have zero tool access and enforce strict structured output (Pydantic Enum schema).
 5. **Fail-Safe Default**: On LLM timeout, malformed output, or schema violation, fall back cleanly to the local Tier 1/2 classification and log a warning — never silently drop detections.
 
-## 4. Coding & Testing Standards
+## 4. Milestone 1 Success Criteria
+- Code runs end-to-end (CLI + Python API) across all 6 PII types.
+- **≥ 90%** of automated tests passing (targeting 100% before final submission).
+- **≥ 85%** of security & guardrail requirements implemented and verified by tests.
+- Produce a clear **Evaluation & Security Scorecard** (per-entity Precision/Recall/F1, security check pass rate, throughput, and Tier 3 escalation cost) to present results cleanly.
+- Keep productionization (cloud connectors, distributed workers, observability) documented in `PLAN.md` as design-only until Milestone 1 is verified.
+
+## 5. Coding & Testing Standards
 - **Python**: 3.11+ with full type annotations.
 - **Validation**: Use Pydantic v2 models for all findings, reports, and LLM schemas.
 - **Testing (`pytest`)**:
@@ -30,7 +37,7 @@ Any code interacting with untrusted CSV content or LLM APIs MUST enforce:
   - Run `pytest` and `ruff check` before concluding any implementation milestone.
 - **Modularity**: Keep detectors decoupled so each PII type can be tested, benchmarked, and tuned independently.
 
-## 5. Project Skills
+## 6. Project Skills
 Check `.agents/skills/` for project-specific workflows:
 - `pii-eval-benchmark`: Evaluate Precision/Recall/F1 and inspect FP/FN errors.
 - `dspm-security-guardrails`: Audit prompt-injection defenses and data minimization.

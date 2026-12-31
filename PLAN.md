@@ -114,6 +114,19 @@ sentra-dspm-pii-detector/
 
 ## 5. Phased Implementation Roadmap
 
+### Milestone 1 — Definition of Success (MVP / First Working Milestone)
+Before moving to advanced tuning or productionization, Milestone 1 is considered **successful** when:
+1. **Working End-to-End Code**: CLI and Python library scan CSV files and output structured Column-level + Cell-level reports for all 6 PII types.
+2. **Test Suite Pass Rate ≥ 90%**: Comprehensive unit, edge-case, and end-to-end tests covering all 6 PII types (with transparent reporting of any remaining edge cases to refine toward 100%).
+3. **Security & Guardrails Coverage ≥ 85%**: At least 85% of the security checklist (anti-prompt injection framing, input sanitization, strict output schema, deterministic veto, zero raw PII leakage, fail-safe fallback) implemented and verified by automated security tests.
+4. **Clear Success Presentation (Scorecard)**: A single command or report format that presents results at a glance:
+   - Per-entity **Precision / Recall / F1** table across all 6 PII types
+   - **Security Guardrails Scorecard** (passed / total security checks + percentage)
+   - **Performance & Cost Summary** (rows/sec, latency, % escalated to Tier 3, estimated LLM cost)
+5. **Key Detector Decisions Locked In**:
+   - **US SSN**: Reject invalid SSA structural patterns (`000`, `666`, `900-999` area; `00` group; `0000` serial) while accepting common synthetic test SSNs like `123-45-6789` by default (configurable via `strict_ssa=True`).
+   - **Python 3.14 Compatibility**: Prefer clean, fast, wheel-compatible dependencies on Python 3.14 (verify what installs cleanly; avoid fragile native builds).
+
 ### Phase 1 — Project Scaffold & Tier 1 Deterministic Core
 - Initialize `pyproject.toml`, Pydantic data models, streaming CSV ingestion, and column profiler.
 - Implement deterministic validators: `email`, `credit_card` (Luhn + BIN), `ssn` (SSA rules), `phone` (`phonenumbers`), and `date` candidate extractor.
@@ -140,7 +153,17 @@ sentra-dspm-pii-detector/
 
 ---
 
-## 6. Tools & Skills Roadmap (Living Section)
+## 6. Production Readiness Blueprint (Design Only — Not Implemented Yet)
+To demonstrate how this tool scales from a local CLI into a real Sentra-grade DSPM scanner without over-engineering Milestone 1:
+- **Data Connectors**: Plug streaming ingestion into cloud object stores (S3, GCS, Azure Blob) and data warehouses (Snowflake, BigQuery, Redshift) using the same `ColumnProfile` / `ChunkScanner` interface.
+- **Horizontal Scaling**: Partition large files/tables across stateless workers (Celery / Ray / Kubernetes Jobs) with backpressure and chunked streaming.
+- **Sampling Strategy for Petabyte Scale**: Adaptive reservoir/stratified sampling for Tier 2/3 column profiling, with optional full-scan mode for compliance audits.
+- **Security & Compliance**: KMS-managed secrets, VPC-private LLM endpoints (or self-hosted small models), zero-PII audit logs (masked values + SHA-256 hashes only), and immutable prompt-injection alerts.
+- **Observability & Governance**: OpenTelemetry latency/cost metrics, drift monitoring on false-positive feedback loops, versioned rule packs, and CI regression gates enforcing Precision/Recall/Security thresholds.
+
+---
+
+## 7. Tools & Skills Roadmap (Living Section)
 As we develop, we will maintain and expand project-specific skills and helper tools:
 - **Skill: `pii-eval-benchmark`** — Runs precision/recall/F1 evaluation across test CSVs and prints a confusion matrix of any FP/FN.
 - **Skill: `dspm-security-guardrails`** — Audits prompt construction, sanitization, data minimization, and deterministic veto enforcement.
